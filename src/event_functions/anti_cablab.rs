@@ -9,7 +9,7 @@ macro_rules! warning {
     };
 }
 
-pub async fn anti_cablab(ctx: serenity::prelude::Context, msg: poise::serenity_prelude::Message) {
+pub async fn anti_cablab(ctx: &serenity::Context, msg: &poise::serenity_prelude::Message) {
     let contains_cablab = CABLAB_VARIANTS
         .iter()
         .any(|s| msg.content.to_lowercase().contains(s));
@@ -35,7 +35,7 @@ pub async fn anti_cablab(ctx: serenity::prelude::Context, msg: poise::serenity_p
                         msg.author.id
                     ))
                     .add_file(serenity::CreateAttachment::bytes(
-                        msg.content.into_bytes(),
+                        msg.content.bytes().collect::<Vec<u8>>(),
                         "content.txt",
                     ))
                     .allowed_mentions(serenity::CreateAllowedMentions::new()),

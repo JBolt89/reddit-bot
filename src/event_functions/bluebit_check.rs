@@ -25,7 +25,10 @@ struct Badbit {
     notation_string: String,
 }
 
-pub async fn bluebit_check(ctx: serenity::prelude::Context, msg: poise::serenity_prelude::Message) {
+pub async fn bluebit_check(
+    ctx: &serenity::prelude::Context,
+    msg: &poise::serenity_prelude::Message,
+) {
     tokio::time::sleep(std::time::Duration::from_secs(8)).await;
     let nmsg = match msg.channel_id.message(&ctx, msg.id).await {
         Ok(tmsg) => tmsg,
@@ -100,7 +103,7 @@ pub async fn bluebit_check(ctx: serenity::prelude::Context, msg: poise::serenity
 
     let id_clone = button_id.clone();
 
-    let mut collector = serenity::ComponentInteractionCollector::new(&ctx)
+    let mut collector = serenity::ComponentInteractionCollector::new(ctx)
         .channel_id(msg.channel_id)
         .timeout(std::time::Duration::from_secs(120))
         .filter(move |mci| mci.data.custom_id == id_clone)

@@ -1,8 +1,7 @@
 use std::{collections::HashMap, sync::Mutex};
 
 use poise::serenity_prelude as serenity;
-// GGR: for some reason i couldnt use futures::StreamExt without doing this
-// tried searching for a way but i couldnt find one so its this now lmao
+use serde::Deserialize;
 
 use crate::cablab_variants::CABLAB_VARIANTS;
 
@@ -13,13 +12,15 @@ mod commands {
     pub mod owner_tools {
         pub mod dm_user;
         pub mod react;
+        pub mod save;
     }
     pub mod misc {
         pub mod base64_command;
         pub mod convert_base;
-        pub mod math;
+        pub mod eval;
         pub mod random_number;
         pub mod say;
+        pub mod tag;
     }
     pub mod jarvis {
         pub mod ask_jarvis;
@@ -39,12 +40,14 @@ mod commands {
 mod event_functions {
     pub mod anti_cablab;
     pub mod bluebit_check;
+    pub mod check_tags;
     pub mod nullscape_check;
 }
 
 mod cablab_variants;
 mod constants;
 mod ns_references;
+mod utility;
 
 use crate::constants::*;
 
@@ -77,7 +80,9 @@ def_reaction!(ques_mark!() = "❓");
 def_reaction!(pickle!() = "🥒");
 
 /// User data, which is stored and accessible in all command invocations
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
 struct Data {
+    tags: Mutex<HashMap<String, String>>,
     money: Mutex<HashMap<u64, i64>>,
 }
 
@@ -95,11 +100,13 @@ async fn main() {
                 commands::tests::ping::ping(),
                 commands::owner_tools::react::react(),
                 commands::owner_tools::dm_user::dm_user(),
+                commands::owner_tools::save::save_data(),
                 commands::misc::random_number::random_number(),
                 commands::misc::convert_base::convert_base(),
                 commands::misc::base64_command::base64(),
                 commands::misc::say::say(),
-                commands::misc::math::math(),
+                commands::misc::eval::eval(),
+                commands::misc::tag::tag(),
                 commands::jarvis::ask_jarvis::ask_jarvis(),
                 commands::jarvis::jarvis_decide::jarvis_decide(),
                 commands::fun::gamble::gamble(),
@@ -107,15 +114,17 @@ async fn main() {
                 commands::admin::timeout_role::timeout_role(),
                 commands::admin::set_activity::set_activity(),
             ],
+            prefix_options: poise::PrefixFrameworkOptions {
+                prefix: Some("&".into()),
+                ..Default::default()
+            },
             event_handler: |framework, event| Box::pin(event_handler(framework, event)),
             ..Default::default()
         })
         .setup(|ctx, _ready, framework| {
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
-                Ok(Data {
-                    money: Mutex::new(HashMap::new()),
-                })
+                Ok(load_data("data.json").await)
             })
         })
         .build();
@@ -153,6 +162,7 @@ async fn event_handler(
     event: &serenity::FullEvent,
 ) -> Result<(), Error> {
     let ctx = framework.serenity_context;
+    let data = framework.user_data;
 
     match event {
         serenity::FullEvent::Ready { data_about_bot, .. } => {
@@ -182,24 +192,39 @@ async fn event_handler(
                     new_message.react(ctx, redditmas!()).await?;
                 }
             } else {
-                let ctx_clone = ctx.clone();
-                let msg_clone = new_message.clone();
-                tokio::spawn(event_functions::bluebit_check::bluebit_check(
-                    ctx_clone, msg_clone,
-                ));
-                let ctx_clone = ctx.clone();
-                let msg_clone = new_message.clone();
-                tokio::spawn(event_functions::nullscape_check::nullscape_check(
-                    ctx_clone, msg_clone,
-                ));
-                let ctx_clone = ctx.clone();
-                let msg_clone = new_message.clone();
-                tokio::spawn(event_functions::anti_cablab::anti_cablab(
-                    ctx_clone, msg_clone,
-                ));
+                tokio::join!(
+                    event_functions::bluebit_check::bluebit_check(ctx, new_message),
+                    event_functions::nullscape_check::nullscape_check(ctx, new_message),
+                    event_functions::anti_cablab::anti_cablab(ctx, new_message),
+                    event_functions::check_tags::check_tags(ctx, new_message, data)
+                );
             }
         }
         _ => {}
     }
     Ok(())
+}
+
+async fn load_data(path: impl AsRef<std::path::Path>) -> Data {
+    if let Ok(file) = std::fs::read(path) {
+        match Data::deserialize(&mut serde_json::Deserializer::from_slice(file.as_slice())) {
+            Ok(d) => return d,
+            Err(e) => {
+                eprintln!("Error occurred while deserializing, loading default values. Error: {e}");
+                return Data {
+                    tags: Mutex::new(HashMap::new()),
+                    money: Mutex::new(HashMap::new()),
+                };
+            }
+        }
+    }
+
+    eprintln!(
+        "NOTE: Couldn't load the data file. Most likely reason for this is the file not existing.\nLoaded default values."
+    );
+
+    Data {
+        tags: Mutex::new(HashMap::new()),
+        money: Mutex::new(HashMap::new()),
+    }
 }

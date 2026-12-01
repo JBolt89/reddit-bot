@@ -26,6 +26,7 @@ pub async fn say(
     channel_target
         .send_message(ctx.http(), serenity::CreateMessage::new().content(text))
         .await?;
+
     ctx.send(
         poise::CreateReply::default()
             .content("sent the message")
