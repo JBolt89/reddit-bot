@@ -25,7 +25,10 @@ pub async fn check_tags(ctx: &serenity::Context, msg: &serenity::Message, data: 
     for tag in tags.iter() {
         if tag.0 == content_stripped {
             msg.channel_id
-                .send_message(&ctx.http, serenity::CreateMessage::new().content(tag.1))
+                .send_message(
+                    &ctx.http,
+                    serenity::CreateMessage::new().content(&tag.1.content),
+                )
                 .await
                 .expect("Wasn't able to send tag message.");
             return;

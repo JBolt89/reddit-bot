@@ -1,6 +1,25 @@
 use std::collections::hash_map::Entry;
 
+use crate::constants::*;
 use crate::{Context, Error};
+
+#[derive(Debug, serde::Serialize, serde::Deserialize, Hash, Clone)]
+pub struct Tag {
+    pub creator: u64,
+    pub content: String,
+}
+
+impl Tag {
+    pub fn new(content: String, creator: u64) -> Self {
+        Self { creator, content }
+    }
+}
+
+pub enum DeletionStatus {
+    Success,
+    MissingPermission,
+    Failed,
+}
 
 #[poise::command(
     prefix_command,
@@ -22,6 +41,21 @@ pub async fn create(
 
     let mut insert_success_state = false;
 
+    if !ctx
+        .author()
+        .has_role(ctx, RTOC_GUILD, PRO_REDDITOR_ROLE)
+        .await?
+        && content.len() > 100
+    {
+        ctx.send(
+            poise::CreateReply::default()
+                .content("tag contents for members without pro redditor are limited to 100")
+                .ephemeral(true),
+        )
+        .await?;
+        return Ok(());
+    }
+
     {
         let mut tags = match ctx.data().tags.lock() {
             Ok(h) => h,
@@ -34,7 +68,7 @@ pub async fn create(
         match tags.entry(tag_name.clone()) {
             Entry::Occupied(_entry) => {}
             Entry::Vacant(entry) => {
-                entry.insert(content);
+                entry.insert(Tag::new(content, ctx.author().id.get()));
                 insert_success_state = true;
             }
         }
@@ -59,12 +93,13 @@ pub async fn delete(
     ctx: Context<'_>,
     #[description = "Name of the tag to create."] name: String,
 ) -> Result<(), Error> {
-    if !crate::utility::has_core_team_role(ctx).await? {
-        return Ok(());
-    }
-
     let tag_name = name.split_whitespace().collect::<String>();
-    let mut delete_success_state = false;
+    let mut delete_success_state = DeletionStatus::Failed;
+    let has_core_team = ctx
+        .author()
+        .has_role(ctx, RTOC_GUILD, CORE_TEAM_ROLE)
+        .await?;
+
     {
         let mut tags = match ctx.data().tags.lock() {
             Ok(h) => h,
@@ -74,16 +109,31 @@ pub async fn delete(
             }
         };
 
-        if tags.remove(&tag_name).is_some() {
-            delete_success_state = true;
+        if let Some(tag) = tags.get(&tag_name) {
+            if tag.creator == ctx.author().id.get() || has_core_team {
+                if tags.remove(&tag_name).is_some() {
+                    delete_success_state = DeletionStatus::Success;
+                }
+            } else {
+                delete_success_state = DeletionStatus::MissingPermission;
+            }
+        } else {
+            delete_success_state = DeletionStatus::Failed;
         }
     }
 
-    if delete_success_state {
-        ctx.say(format!("tag {tag_name} removed")).await?;
-    } else {
-        ctx.say(format!("tag {tag_name} doesnt exist you stupid"))
-            .await?;
+    match delete_success_state {
+        DeletionStatus::Success => {
+            ctx.say(format!("tag {tag_name} removed")).await?;
+        }
+        DeletionStatus::MissingPermission => {
+            ctx.say("you either need to be core team or have created the tag to delete the tag")
+                .await?;
+        }
+        DeletionStatus::Failed => {
+            ctx.say(format!("tag {tag_name} doesnt exist you stupid"))
+                .await?;
+        }
     }
 
     Ok(())

@@ -18,6 +18,7 @@ pub async fn has_pro_redditor_role(ctx: Context<'_>) -> Result<bool, Error> {
     Ok(has_role)
 }
 
+#[allow(dead_code)]
 pub async fn has_core_team_role(ctx: Context<'_>) -> Result<bool, Error> {
     let has_role = ctx
         .author()

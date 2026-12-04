@@ -6,9 +6,6 @@ use serde::Deserialize;
 use crate::cablab_variants::CABLAB_VARIANTS;
 
 mod commands {
-    pub mod tests {
-        pub mod ping;
-    }
     pub mod owner_tools {
         pub mod dm_user;
         pub mod react;
@@ -18,6 +15,7 @@ mod commands {
         pub mod base64_command;
         pub mod convert_base;
         pub mod eval;
+        pub mod ping;
         pub mod random_number;
         pub mod say;
         pub mod tag;
@@ -49,6 +47,7 @@ mod constants;
 mod ns_references;
 mod utility;
 
+use crate::commands::misc::tag::Tag;
 use crate::constants::*;
 
 #[cfg(test)]
@@ -82,7 +81,7 @@ def_reaction!(pickle!() = "🥒");
 /// User data, which is stored and accessible in all command invocations
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
 struct Data {
-    tags: Mutex<HashMap<String, String>>,
+    tags: Mutex<HashMap<String, Tag>>,
     money: Mutex<HashMap<u64, i64>>,
 }
 
@@ -97,7 +96,7 @@ async fn main() {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: vec![
-                commands::tests::ping::ping(),
+                commands::misc::ping::ping(),
                 commands::owner_tools::react::react(),
                 commands::owner_tools::dm_user::dm_user(),
                 commands::owner_tools::save::save_data(),
