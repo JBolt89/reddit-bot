@@ -5,6 +5,8 @@ edition = "2024"
 
 [dependencies]
 base64 = "0.23.1"
+fontdue = "0.9.5"
+gif = "0.14.2"
 playground-api = { version = "0.5.1", features = ["poise-bot"] }
 poise = "0.7.1"
 rand = "0.10.3"

@@ -6,7 +6,7 @@ pub async fn check_tags(ctx: &serenity::Context, msg: &serenity::Message, data: 
     }
 
     let tags = {
-        let tmp = match data.tags.lock() {
+        let tmp = match data.user_data.tags.lock() {
             Ok(t) => t,
             Err(e) => {
                 eprintln!("WARNING: Tags Mutex was poisoned!\nReading anyway, error: {e}");

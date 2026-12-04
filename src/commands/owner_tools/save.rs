@@ -9,7 +9,8 @@ pub async fn save_data(ctx: Context<'_>) -> Result<(), Error> {
     let data = ctx.data();
     let file = std::fs::File::create("data.json")?;
     let mut writer = std::io::BufWriter::new(file);
-    data.serialize(&mut serde_json::Serializer::pretty(&mut writer))?;
+    data.user_data
+        .serialize(&mut serde_json::Serializer::pretty(&mut writer))?;
 
     ctx.send(
         poise::CreateReply::default()

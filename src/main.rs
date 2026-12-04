@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Mutex};
 
+use fontdue::{Font, FontSettings};
 use poise::serenity_prelude as serenity;
-use serde::Deserialize;
 
 use crate::cablab_variants::CABLAB_VARIANTS;
 
@@ -28,6 +28,7 @@ mod commands {
     }
     pub mod fun {
         pub mod gamble;
+        pub mod rainbow_text;
     }
     pub mod admin {
         pub mod set_activity;
@@ -79,8 +80,14 @@ def_reaction!(ques_mark!() = "❓");
 def_reaction!(pickle!() = "🥒");
 
 /// User data, which is stored and accessible in all command invocations
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(Debug)]
 struct Data {
+    gg_sans: Font,
+    user_data: UserData,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+struct UserData {
     tags: Mutex<HashMap<String, Tag>>,
     money: Mutex<HashMap<u64, i64>>,
 }
@@ -110,6 +117,7 @@ async fn main() {
                 commands::jarvis::jarvis_decide::jarvis_decide(),
                 commands::fun::gamble::gamble(),
                 commands::fun::gamble::gamble_seeded(),
+                commands::fun::rainbow_text::rainbow_text(),
                 commands::admin::timeout_role::timeout_role(),
                 commands::admin::set_activity::set_activity(),
             ],
@@ -205,17 +213,29 @@ async fn event_handler(
 }
 
 async fn load_data(path: impl AsRef<std::path::Path>) -> Data {
+    let gg_sans = Font::from_bytes(
+        include_bytes!("assets/gg_sans.ttf") as &[u8],
+        FontSettings::default(),
+    )
+    .expect("gg_sans.ttf should be valid ttf file");
+
     if let Ok(file) = std::fs::read(path) {
-        match Data::deserialize(&mut serde_json::Deserializer::from_slice(file.as_slice())) {
-            Ok(d) => return d,
+        return match serde_json::from_slice(&file) {
+            Ok(d) => Data {
+                gg_sans,
+                user_data: d,
+            },
             Err(e) => {
                 eprintln!("Error occurred while deserializing, loading default values. Error: {e}");
-                return Data {
-                    tags: Mutex::new(HashMap::new()),
-                    money: Mutex::new(HashMap::new()),
-                };
+                Data {
+                    gg_sans,
+                    user_data: UserData {
+                        tags: Mutex::new(HashMap::new()),
+                        money: Mutex::new(HashMap::new()),
+                    },
+                }
             }
-        }
+        };
     }
 
     eprintln!(
@@ -223,7 +243,10 @@ async fn load_data(path: impl AsRef<std::path::Path>) -> Data {
     );
 
     Data {
-        tags: Mutex::new(HashMap::new()),
-        money: Mutex::new(HashMap::new()),
+        gg_sans,
+        user_data: UserData {
+            tags: Mutex::new(HashMap::new()),
+            money: Mutex::new(HashMap::new()),
+        },
     }
 }

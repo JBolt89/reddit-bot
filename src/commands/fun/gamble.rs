@@ -16,7 +16,7 @@ pub async fn gamble(ctx: Context<'_>) -> Result<(), Error> {
     }
 
     let money = {
-        let mut hash_map = match ctx.data().money.lock() {
+        let mut hash_map = match ctx.data().user_data.money.lock() {
             Ok(h) => h,
             Err(e) => e.into_inner(),
         };

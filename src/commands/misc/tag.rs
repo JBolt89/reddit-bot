@@ -57,7 +57,7 @@ pub async fn create(
     }
 
     {
-        let mut tags = match ctx.data().tags.lock() {
+        let mut tags = match ctx.data().user_data.tags.lock() {
             Ok(h) => h,
             Err(e) => {
                 eprintln!("WARNING: Tags Mutex was poisoned!\nMutating anyway, error: {e}");
@@ -101,7 +101,7 @@ pub async fn delete(
         .await?;
 
     {
-        let mut tags = match ctx.data().tags.lock() {
+        let mut tags = match ctx.data().user_data.tags.lock() {
             Ok(h) => h,
             Err(e) => {
                 eprintln!("WARNING: Tags Mutex was poisoned!\nMutating anyway, error: {e}");

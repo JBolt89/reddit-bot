@@ -4,8 +4,8 @@ use crate::{Context, Error, commands::jarvis::decider::decide};
 #[poise::command(slash_command, prefix_command)]
 pub async fn jarvis_decide(
     ctx: Context<'_>,
-    #[description = "The first choice."] choice1: String,
-    #[description = "The second choice."] choice2: String,
+    #[description = "The first choice. Should be a verb."] choice1: String,
+    #[description = "The second choice. Should be a verb."] choice2: String,
 ) -> Result<(), Error> {
     let user_id = ctx.author().id;
     let full_string = format!("{}{}{user_id}", choice1, choice2);
